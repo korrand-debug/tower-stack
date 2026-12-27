@@ -194,8 +194,10 @@ function makeSim(teams,o){const L=LEVEL[o.lv]||LEVEL.mid,seq=orderOf(o.seed),S={
   if(!S.over&&ck>=o.T&&!S.T.some(q=>q.f)){S.over=1;for(const q of S.T)q.u=null}
   while(S.ev.length&&ck-S.ev[0].ck>2600)S.ev.shift()};
  return S}
-/* 순위: 끝났을 때 높이 */
-const rankOf=T=>T.slice().sort((a,b)=>b.h-a.h||b.best-a.best||a.k-b.k);
+/* 순위: 끝났을 때 높이. 화면에 보이는 높이(0.1미터)가 같으면 같은 등수예요 */
+const hKey=h=>Math.round(h*10+1e-6);
+const rankOf=T=>T.slice().sort((a,b)=>hKey(b.h)-hKey(a.h)||a.k-b.k);
+const placeOf=(T,q)=>1+T.filter(o=>hKey(o.h)>hKey(q.h)).length;
 
 /* ---------- 연습 친구 ---------- */
 const gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return(u-3)/Math.SQRT1_2};
@@ -860,7 +862,7 @@ function makeWorld(cv){
 let H=null,G2=null,W=null;
 function confirmTwice(btn,msg){if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=btn.dataset.orig;btn.classList.remove('warn');return true}btn.dataset.orig=btn.textContent;btn.dataset.armed=1;btn.textContent=msg;btn.classList.add('warn');setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=btn.dataset.orig;btn.classList.remove('warn')}},3200);return false}
 const isBot=id=>id.startsWith('bot_');
-const mTx=h=>h.toFixed(1);
+const mTx=h=>(hKey(h)/10).toFixed(1);
 const elx=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 async function host(){
  document.body.classList.add('is-host');$('#host').hidden=false;await fontsReady();
@@ -890,7 +892,7 @@ async function host(){
  function mix(){const L=shuffle(ids()),n=NT(),R=L.filter(id=>!isBot(id)).concat(L.filter(isBot));R.forEach((id,i)=>{const m=H.members[id];m.t=i%n;m.fix=0})}
  let stT=0;
  function stateMsg(){const m={};for(const id of ids()){const x=H.members[id];m[id]=[x.c,x.g,x.t|0]}const o={t:'st',ph:'lobby',h:clock(),n:ids().length,m,NT:NT(),pk:H.pk};
-  const g=G2;if(g){Object.assign(o,{ph:g.ph==='meas'?'end':g.ph,rc:g.rc,ks:g.ks,ac:g.ac,nm:g.ac.map(a=>a.map(id=>(H.members[id]||{n:'친구'}).n)),lv:g.lv,T:g.S.o.T,wd:H.wd,s:g.S.T.map((q,i)=>teamMsg(i))});if(g.ph==='run')o.t0=g.t0;if(g.ph==='final'){o.rk=g.rank.map(q=>q.k);o.hs=g.S.T.map(q=>Math.round(q.h*10));o.aw=g.aw.map(a=>a?[a.id,a.n]:0);o.me={};g.ac.forEach((a,i)=>a.forEach((id,j)=>{const p=g.S.T[i].P[j];o.me[id]=[p.perf,p.push]}))}}
+  const g=G2;if(g){Object.assign(o,{ph:g.ph==='meas'?'end':g.ph,rc:g.rc,ks:g.ks,ac:g.ac,nm:g.ac.map(a=>a.map(id=>(H.members[id]||{n:'친구'}).n)),lv:g.lv,T:g.S.o.T,wd:H.wd,s:g.S.T.map((q,i)=>teamMsg(i))});if(g.ph==='run')o.t0=g.t0;if(g.ph==='final'){o.rk=g.rank.map(q=>q.k);o.hs=g.S.T.map(q=>hKey(q.h));o.aw=g.aw.map(a=>a?[a.id,a.n]:0);o.me={};g.ac.forEach((a,i)=>a.forEach((id,j)=>{const p=g.S.T[i].P[j];o.me[id]=[p.perf,p.push]}))}}
   return o}
  function sendState(){clearTimeout(stT);stT=0;pub(stateMsg())}
  const sendSoon=()=>{if(!stT)stT=setTimeout(sendState,200)};H.sendState=sendState;
@@ -995,13 +997,13 @@ function stepMatch(dt,now,t){const g=G2,S=g.S;g.rd1=clamp((clock()-(g.lc||clock(
  else if(g.ph==='end'){if(g.pt>2.3)startMeasure()}
  else if(g.ph==='meas'||g.ph==='final')stepMeasure(dt,now,t);
  const fin=g.ph==='meas'||g.ph==='final';
- W.tw.forEach((w,i)=>{const q=S.T[i],c={ck:sm,cc:sm,W:q.W,op:g.ph==='end'||fin?-1:q.op,u:q.u,f:q.f,gust:S.gust&&g.ph==='run',gd:S.wd,down:g.ph==='intro'&&g.pt<2.6||g.ph==='end'||fin,still:g.ph==='intro'||fin,lr:1};if(g.ph==='intro')c.op=0;if(fin){c.pose=g.pose;c.md=g.cheer===undefined?'idle':g.rank[0]===q?'cheer':'clap'}else if(g.ph==='end'){c.op=-1}w.step(dt,t,c)});
+ W.tw.forEach((w,i)=>{const q=S.T[i],c={ck:sm,cc:sm,W:q.W,op:g.ph==='end'||fin?-1:q.op,u:q.u,f:q.f,gust:S.gust&&g.ph==='run',gd:S.wd,down:g.ph==='intro'&&g.pt<2.6||g.ph==='end'||fin,still:g.ph==='intro'||fin,lr:1};if(g.ph==='intro')c.op=0;if(fin){c.pose=g.pose;c.md=g.cheer===undefined?'idle':g.top.includes(q)?'cheer':'clap'}else if(g.ph==='end'){c.op=-1}w.step(dt,t,c)});
  if(!fin){W.follow(dt);hud(dt,sm,now)}}
 function hud(dt,sm,now){const g=G2,S=g.S;let best=0,nb=0;for(const q of S.T)if(q.h>best+.001){best=q.h;nb=1}else if(q.h>best-.001)nb++;S.T.forEach((q,i)=>{const E=g.el[i];E.sh+=(q.h-E.sh)*Math.min(1,dt*9);if(Math.abs(q.h-E.sh)<.03)E.sh=q.h;const x=mTx(E.sh);if(x!==E.tx){E.tx=x;E.h.nodeValue=x}const l=q.st.length?clamp(W.tw[i].lean/LEANM,-1,1):0;E.bb.style.transform=`translateX(${(-l*46).toFixed(1)}cqw)`;const z=q.W>.62?2:q.W>.32?1:0;if(z!==E.z){E.z=z;E.lv.className='lv z'+z}const wr=q.W>.66&&g.ph==='run';if(wr!==E.wr){E.wr=wr;E.w.classList.toggle('on',wr);if(wr&&now-(g.wt||-9e9)>900){g.wt=now;sfxWarn()}}const tp=nb===1&&q.h>2&&q.h>=best-.001;if(tp!==E.tp){E.tp=tp;E.c.classList.toggle('top',tp)}})}
 
 /* ---------------- 끝: 탑을 나란히 세우고 높이를 재요 ---------------- */
 function awards(){const g=G2,L=[];g.S.T.forEach((q,i)=>q.P.forEach((p,j)=>L.push({id:g.ac[i][j],p,q})));const a=L.slice().sort((x,y)=>y.p.perf-x.p.perf||x.p.miss-y.p.miss)[0],b=L.filter(x=>x!==a).sort((x,y)=>y.p.push-x.p.push)[0];return[a&&a.p.perf?{id:a.id,n:'딱왕',s:`딱 맞게 ${a.p.perf}번`}:null,b&&b.p.push?{id:b.id,n:'버팀왕',s:`${b.p.push}번 받쳤어요`}:null]}
-function endRun(){const g=G2;g.ph='end';g.pt=0;musicStop(.12);clk(0);$('#clk').classList.remove('hot');count('그만!');sfxWhistle();g.rank=rankOf(g.S.T);g.aw=awards();g.S.T.forEach((q,i)=>{g.el[i].w.classList.remove('on')});for(const q of g.S.T)q.W*=.3;H.sendState();later(g,350,H.sendState);H.post()}
+function endRun(){const g=G2;g.ph='end';g.pt=0;musicStop(.12);clk(0);$('#clk').classList.remove('hot');count('그만!');sfxWhistle();g.rank=rankOf(g.S.T);g.top=g.rank.filter(q=>placeOf(g.S.T,q)===1);g.aw=awards();g.S.T.forEach((q,i)=>{g.el[i].w.classList.remove('on')});for(const q of g.S.T)q.W*=.3;H.sendState();later(g,350,H.sendState);H.post()}
 function startMeasure(){const g=G2,n=g.ks.length,SP=n<=4?6.2:n<=6?5.4:4.8;g.ph='meas';g.pt=0;W.md='fin';$('#hud').hidden=true;$('#cols').replaceChildren();g.el=null;$('#ctrl').hidden=true;W.tw.forEach((w,i)=>{w.g.position.set((i-(n-1)/2)*SP,0,0);w.off=1;w.ty=w.h;w.crew.forEach(q=>{q.x=undefined;q.j=0})});g.pose=(i,m)=>[(i-(m-1)/2)*Math.min(.98,(SP-.7)/m),-1.12,2.2+(i%2)*.35,0];
  g.mx=Math.max(3,...g.S.T.map(q=>q.h));g.wd=n*SP;g.y=0;g.done=new Set();const box=$('#meas');box.hidden=false;box.replaceChildren();g.ml=g.ks.map(k=>{const e=elx('div','mt');e.style.setProperty('--a',TC[k][0]);e.style.setProperty('--b',TC[k][1]);const b=elx('b','','0.0');b.append(elx('small','','m'));e.append(elx('span','',tmN(k)),b);box.append(e);return e});
  if(!W.line){W.line=new THREE.Mesh(new THREE.BoxGeometry(1,.09,.09),new THREE.MeshBasicMaterial({color:new THREE.Color('#ff3d3d'),toneMapped:false}));W.sc.add(W.line)}W.line.visible=true;W.line.scale.x=g.wd+4;W.onView=viewTags;banner('높이를 재 볼까요?',1900,'sm');sfxRoll(1.6)}
@@ -1009,10 +1011,10 @@ function viewTags(cam){const g=G2;if(!g||!g.ml)return;const v=viewTags.v||(viewT
 function stepMeasure(dt,now,t){const g=G2,as=innerWidth/innerHeight,fin=g.ph==='final',e=$('#fin'),pw=fin&&!e.hidden?e.offsetWidth+16:0;g.aw0=(g.aw0||0)+(pw-(g.aw0||0))*(1-Math.exp(-dt*3));const rw=innerWidth-g.aw0,need=Math.max(g.mx+6.4,(g.wd+1.5)/(rw/innerHeight)),u=smooth(clamp(g.pt/1.6,0,1)),vh=lerp(13,need,g.vh?1:u);if(u>=1)g.vh=1;g.vs=(g.vs||vh)+(vh-(g.vs||vh))*Math.min(1,dt*4);W.rect=[0,0,rw,innerHeight];W.view={x:0,y:-1.9+g.vs/2,vh:g.vs,ax:Math.sin(t*.25)*1.2,el:.05,sy:4+g.mx*.10,sp:12+g.mx*.35,ly:g.mx*.45,lw:g.wd/2+3,lh:g.mx*.62+4};
  // 줄자가 천천히 올라가며 한 모둠씩 멈춰요
  const D=clamp(2.6+g.mx*.12,3.4,6.5),a=clamp((g.pt-1.7)/D,0,1),y=g.mx*(a<.8?a*1.06:.848+(1-Math.pow(1-(a-.8)/.2,2))*.152);g.y=a>=1?g.mx+.001:y;W.line.position.set(0,Math.max(.02,g.y),1.0);W.line.visible=a<1&&g.pt>1.5;const st=Math.floor(y*2);if(a>0&&a<1&&st!==g.st){g.st=st;sfxRise(y/g.mx)}
- g.S.T.forEach((q,i)=>{const el=g.ml[i],h=Math.min(g.y,q.h),x=mTx(h);if(el.x!==x){el.x=x;el.lastChild.firstChild.nodeValue=x}if(a>0&&g.y>=q.h&&!g.done.has(i)){g.done.add(i);el.classList.add('fix');const win=q===g.rank[0];if(!win){sfxLand(1,0,.8);W.tw[i].bits.star(W.tw[i].tx,q.h+.3,.5,8)}else{g.cheer=1;g.wt0=g.pt;el.classList.add('win');sfxFinish(1);fanfare(true);sfxCheer(4.2,.2);W.pulse=.5;const X=W.tw[i].g.position.x;W.bits.conf(X,q.h+1.4,1.5,120,6,6,4,1.5);for(let j=0;j<5;j++)later(g,300+j*380,()=>W.bits.conf(rnd(-g.wd/2,g.wd/2),g.mx+2,1,46,3,2,5,2.5));banner(`${tmN(g.ks[i])} 승리!`,3200,'win',`${mTx(q.h)}미터를 쌓았어요`)}}});
+ g.S.T.forEach((q,i)=>{const el=g.ml[i],h=Math.min(g.y,q.h),x=mTx(h);if(el.x!==x){el.x=x;el.lastChild.firstChild.nodeValue=x}const win=g.top.includes(q);if(a>0&&(win?a>=1:g.y>=q.h)&&!g.done.has(i)){g.done.add(i);el.classList.add('fix');if(!win){sfxLand(1,0,.8);W.tw[i].bits.star(W.tw[i].tx,q.h+.3,.5,8)}else{el.classList.add('win');const X=W.tw[i].g.position.x;W.bits.conf(X,q.h+1.4,1.5,120,6,6,4,1.5);if(!g.cheer){g.cheer=1;g.wt0=g.pt;sfxFinish(1);fanfare(true);sfxCheer(4.2,.2);W.pulse=.5;for(let j=0;j<5;j++)later(g,300+j*380,()=>W.bits.conf(rnd(-g.wd/2,g.wd/2),g.mx+2,1,46,3,2,5,2.5));const nm=g.top.map(o=>tmN(g.ks[o.k])),al=nm.length>1&&nm.length===g.ks.length;banner(al?'모두 함께 1등!':nm.length>3?`${nm.length}모둠 공동 승리!`:nm.join(', ')+(nm.length>1?' 공동 승리!':' 승리!'),3200,'win',`${mTx(q.h)}미터를 쌓았어요`)}}}});
  if(g.ph==='meas'&&g.wt0&&g.pt>g.wt0+3.6)startFinal();
  if(g.wt0&&g.pt<g.wt0+22&&Math.random()<dt*1.4)W.bits.conf(rnd(-g.wd/2,g.wd/2),g.mx+rnd(1,4),1,26,3,2,5,2)}
-function startFinal(){const g=G2;g.ph='final';$('#award').hidden=false;const ol=$('#ranklist');ol.replaceChildren();g.rank.forEach((q,r)=>{const k=g.ks[q.k],li=elx('li',r?'':'first');li.style.setProperty('--a',TC[k][0]);li.style.setProperty('--b',TC[k][1]);li.style.animationDelay=r*.09+'s';const h=elx('b','ht',mTx(q.h));h.append(elx('small','','m'));const f=elx('div','fc');for(const id of g.ac[q.k]){const m=H.members[id];if(!m)continue;const s=elx('span'),im=new Image();im.alt='';im.src=portrait(m.c,m.g)||'data:,';s.append(im,elx('em','',m.n));f.append(s)}li.append(elx('i','rk',(r+1)+'등'),elx('b','nm',tmN(k)),h,f);ol.append(li)});
+function startFinal(){const g=G2;g.ph='final';$('#award').hidden=false;const ol=$('#ranklist');ol.replaceChildren();g.rank.forEach((q,r)=>{const k=g.ks[q.k],pl=placeOf(g.S.T,q),li=elx('li',pl>1?'':'first');li.style.setProperty('--a',TC[k][0]);li.style.setProperty('--b',TC[k][1]);li.style.animationDelay=r*.09+'s';const h=elx('b','ht',mTx(q.h));h.append(elx('small','','m'));const f=elx('div','fc');for(const id of g.ac[q.k]){const m=H.members[id];if(!m)continue;const s=elx('span'),im=new Image();im.alt='';im.src=portrait(m.c,m.g)||'data:,';s.append(im,elx('em','',m.n));f.append(s)}li.append(elx('i','rk',pl+'등'),elx('b','nm',tmN(k)),h,f);ol.append(li)});
  const ab=$('#aws');ab.replaceChildren();for(const a of g.aw){if(!a)continue;const m=H.members[a.id]||{n:'친구',c:0,g:'m'},d=elx('div','aw'),im=new Image();im.alt='';im.src=portrait(m.c,m.g)||'data:,';const s=elx('div');s.append(elx('b','',a.n),elx('span','',m.n),elx('small','',a.s));d.append(im,s);ab.append(d)}
  H.sendState();later(g,350,H.sendState);H.post()}
 
@@ -1095,7 +1097,7 @@ async function student(RC){
   if(ph==='lobby'){S.rc='';if(nw||!S.run||!S.run.prac){$('#sCount').hidden=true;practice()}return}
   if(ph==='intro'||ph==='run'||ph==='end'){if(d.rc!==S.rc||!S.run){S.rc=d.rc;start(d);mode('play');$('#lvl').hidden=false;if(S.run.j<0)msg('지금은 다른 친구들이 쌓는 중이에요. 다음 판부터 함께해요');else if(ph==='intro'){role('');msg(`${tmN(S.run.tk)}이에요. 곧 시작해요`)}}const R=S.run;if((ph==='run'||ph==='end')&&d.t0&&!R.t0){R.t0=+d.t0;R.off=S.off}const x=(d.s||[])[R.see];if(x&&(x.v|0)>R.v)take(x);else if(x&&x.u&&ph==='run'&&R.tn<0)take(Object.assign({},x,{v:R.v}));if(R.h!==undefined)$('#pH').textContent=mTx(R.h)+'m';
    if(ph==='end'&&nw){role('');R.end=1;R.u=R.f=null;$('#sCount').hidden=true;if(R.j>=0){shout('그만!','y');sfxWhistle();buzz([60,40,160])}msg('선생님 화면에서 높이를 재고 있어요')}return}
-  if(ph==='final'){if(!nw)return;const w=(d.ac||[]).findIndex(a=>a.includes(S.me.id));S.run=null;if(w<0){mode('wait');$('#pRole').textContent='기다리는 중';msg('선생님 화면에서 결과를 보세요');return}const rk=(d.rk||[]).indexOf(w)+1,h=(d.hs||[])[w]/10,me=(d.me||{})[S.me.id]||[0,0],aw=(d.aw||[]).find(a=>Array.isArray(a)&&a[0]===S.me.id);$('#pRole').textContent=tmN((d.ks||[])[w]|0);$('#pMeter').hidden=true;mode(rk===1||aw?'win':'lose');msg('');res(aw?cleanTxt(aw[1],8)+'!':rk+'등!',`우리 모둠 ${mTx(h)}미터`+(aw?` · ${rk}등`:''),[me[0]?`딱 맞게 ${me[0]}번`:'',me[1]?`받치기 ${me[1]}번`:''].filter(Boolean).join(' · '));if(rk===1||aw){sfxCheer(2.4,.12);sfxLand(2,3,1)}}}
+  if(ph==='final'){if(!nw)return;const w=(d.ac||[]).findIndex(a=>a.includes(S.me.id));S.run=null;if(w<0){mode('wait');$('#pRole').textContent='기다리는 중';msg('선생님 화면에서 결과를 보세요');return}const hs=d.hs||[],rk=1+hs.filter(x=>x>hs[w]).length,jt=hs.filter(x=>x===hs[w]).length>1,h=hs[w]/10,me=(d.me||{})[S.me.id]||[0,0],aw=(d.aw||[]).find(a=>Array.isArray(a)&&a[0]===S.me.id);$('#pRole').textContent=tmN((d.ks||[])[w]|0);$('#pMeter').hidden=true;mode(rk===1||aw?'win':'lose');msg('');res(aw?cleanTxt(aw[1],8)+'!':(jt?'공동 ':'')+rk+'등!',`우리 모둠 ${mTx(h)}미터`+(aw?` · ${jt?'공동 ':''}${rk}등`:''),[me[0]?`딱 맞게 ${me[0]}번`:'',me[1]?`받치기 ${me[1]}번`:''].filter(Boolean).join(' · '));if(rk===1||aw){sfxCheer(2.4,.12);sfxLand(2,3,1)}}}
 
  /* 떨어뜨리기 */
  function drop(){const R=S.run,c=gt();if(!R||S.role!=='op'||!R.u||R.f||clock()<R.rd||c<R.u.t0+READY||!R.prac&&(S.ph!=='run'||c>R.T))return;ac();const x=swingX(R.u,c),dd=x-leanAt(R.k<0?0:R.k,R.W,c+FALL,R.h);R.f={c,x,d:dd,k:R.u.k};$('#drop').classList.add('no');sfxDrop(1);buzz(25);if(R.prac)R.S.drop(0,0,R.tn,c);else pub({t:'d',id:S.me.id,rc:R.rc,tn:R.tn,c:Math.round(c),d:Math.round(dd*1000)/1000})}
